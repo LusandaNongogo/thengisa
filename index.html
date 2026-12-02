@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thengisa Sales Book</title>
+<meta name="description" content="A browser demo for informal traders: take a payment request, record cash, and see both in one daily sales book. Built by Lusanda Nongogo.">
+<meta property="og:title" content="Thengisa: One Sales Book For Cash And Digital">
+<meta property="og:description" content="A customer pays R35 on their phone. The next pays R20 in cash. At closing time, how much should be in the till?">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* Palette: shop-sign yellow, ballpoint blue, margin red, counter-book paper */
+:root {
+  --wall: #e6e9ee;
+  --paper: #ffffff;
+  --book: #fdfdf8;
+  --ink: #16181d;
+  --soft: #4d5360;
+  --rule: #c5d3ea;
+  --margin: #d33a2c;
+  --biro: #1f3fb8;
+  --sign: #ffc72c;
+  --edge: #16181d;
+  --line: #c9ced8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --wall: #14171d; --paper: #1e222a; --ink: #eef0f4; --soft: #aab1bf; --line: #353b47; --edge: #8a93a5;
+    --biro: #7f9cff; --margin: #ff7a6b;
+  }
+}
+:root[data-theme="dark"] {
+  --wall: #14171d; --paper: #1e222a; --ink: #eef0f4; --soft: #aab1bf; --line: #353b47; --edge: #8a93a5;
+  --biro: #7f9cff; --margin: #ff7a6b;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--wall); color: var(--ink);
+  font-family: "Atkinson Hyperlegible", Verdana, sans-serif;
+  font-size: 17px; line-height: 1.55;
+}
+.wrap { max-width: 1000px; margin: 0 auto; padding: 0 16px; }
+h1, h2, h3 { margin: 0 0 .5rem; line-height: 1.15; font-weight: 700; }
+h1 { font-size: clamp(2.1rem, 6.5vw, 3.6rem); letter-spacing: -.01em; max-width: 18ch; }
+h2 { font-size: clamp(1.5rem, 4vw, 2rem); }
+h3 { font-size: 1.15rem; }
+p { margin: 0 0 1rem; max-width: 62ch; }
+.soft { color: var(--soft); }
+.small { font-size: .9rem; }
+a { color: var(--biro); }
+
+/* Sign band */
+.sign { background: var(--sign); color: #16181d; border-bottom: 4px solid #16181d; }
+.sign .wrap { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 14px; padding-bottom: 12px; flex-wrap: wrap; }
+.wordmark { font-weight: 700; font-size: 1.6rem; letter-spacing: .02em; }
+.sign .small { color: #16181d; }
+
+.hero { padding-top: 36px; padding-bottom: 28px; }
+.hero p.lead { font-size: 1.15rem; color: var(--soft); }
+section { padding: 32px 0; }
+section + section { border-top: 2px solid var(--line); }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 2px solid #16181d; border-radius: 6px; padding: 10px 18px; min-height: 46px;
+  font: inherit; font-weight: 700; cursor: pointer; text-decoration: none;
+  background: var(--sign); color: #16181d;
+}
+.btn.ghost { background: var(--paper); color: var(--ink); border-color: var(--edge); }
+.btn.cash { background: var(--margin); border-color: var(--margin); color: #fff; }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btnrow { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+:focus-visible { outline: 3px solid var(--biro); outline-offset: 2px; }
+
+/* Walkthrough: a real sequence, so it is numbered */
+.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+@media (min-width: 780px) { .steps { grid-template-columns: repeat(3, 1fr); } }
+.step { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 14px; background: var(--paper); border: 2px solid var(--line); border-radius: 6px; }
+.step.done { border-color: var(--biro); }
+.stepnum { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; border: 2px solid var(--edge); }
+.step.done .stepnum { background: var(--biro); border-color: var(--biro); color: #fff; }
+.step b { display: block; }
+.step .small { margin: 2px 0 8px; }
+.linkbtn { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--biro); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* The counter book: the one bold element. Always paper, even in dark mode */
+.page {
+  --rowh: 46px;
+  position: relative; margin-top: 18px; color: #16181d;
+  background-color: var(--book);
+  background-image: linear-gradient(to right, transparent 46px, #d33a2c 46px, #d33a2c 48px, transparent 48px);
+  border: 1px solid #b9bfcc; border-radius: 3px;
+  box-shadow: 0 1px 0 #b9bfcc, 0 3px 0 #fdfdf8, 0 4px 0 #b9bfcc;
+  padding: 0 18px 10px 62px;
+}
+.page-head { min-height: 58px; padding: 10px 0 6px; display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; border-bottom: 1px solid var(--rule); }
+.page-head h3 { margin: 0; }
+.page-head .small { color: #4d5360; }
+.figs { display: block; margin: 0; }
+.fig { border-bottom: 1px solid var(--rule); display: flex; align-items: center; justify-content: space-between; gap: 12px; height: var(--rowh); }
+.fig .l { font-size: 1rem; }
+.fig .v { font-size: 1.55rem; font-weight: 700; color: var(--biro-on-paper, #1f3fb8); white-space: nowrap; }
+.fig.total .v { color: #16181d; border-bottom: 4px double #16181d; line-height: 1.1; }
+.fig.total .l { font-weight: 700; }
+.fig.cashfig .v { color: #b52a1e; }
+.fig.pend .v { color: #6b7180; font-weight: 400; }
+.flash { animation: flash .6s ease; }
+@keyframes flash { 0% { background: #fff3b0; } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .flash { animation: none; } }
+
+/* Trader and phone */
+.grid { display: grid; gap: 18px; }
+@media (min-width: 780px) { .g2 { grid-template-columns: 1fr 1fr; } }
+.panel { background: var(--paper); border: 2px solid var(--line); border-radius: 6px; padding: 18px; }
+label { display: block; font-weight: 700; font-size: .95rem; margin: 12px 0 4px; }
+input[type="text"], input[type="number"] {
+  width: 100%; padding: 11px 12px; border: 2px solid var(--edge); border-radius: 4px;
+  background: var(--paper); color: var(--ink); font: inherit;
+}
+.phone { background: #16181d; border-radius: 30px; padding: 12px; max-width: 330px; margin: 0 auto; min-height: 420px; display: flex; flex-direction: column; }
+.screen { background: #ffffff; color: #16181d; border-radius: 20px; padding: 18px; flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.notch { width: 70px; height: 6px; border-radius: 99px; background: #3a3f4a; margin: 0 auto 10px; }
+.phone-label { text-align: center; margin-bottom: 8px; }
+.reqbox { text-align: center; }
+.amount { font-size: 2.3rem; font-weight: 700; }
+canvas.qr { width: 128px; height: 128px; image-rendering: pixelated; margin: 6px auto; display: block; background: #fff; }
+.paytag { background: #eef1f6; color: #16181d; padding: 3px 10px; border-radius: 4px; font-size: .95rem; display: inline-block; }
+.empty { color: #4d5360; text-align: center; margin: auto 0; }
+.settled { text-align: center; margin: auto 0; }
+.tick { width: 68px; height: 68px; border-radius: 50%; background: #1f3fb8; color: #fff; display: grid; place-items: center; font-size: 2rem; margin: 0 auto 10px; }
+.spinner { width: 38px; height: 38px; border-radius: 50%; border: 4px solid #d6dbe4; border-top-color: #1f3fb8; animation: spin .8s linear infinite; margin: 0 auto 10px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.screen .btn.ghost { background: #fff; color: #16181d; border-color: #16181d; }
+.screen .small, .screen .soft { color: #4d5360; }
+
+/* Ledger: also a book page */
+.page.ledger { padding-top: 0; margin-top: 0; }
+.tablewrap { overflow: auto; max-height: 420px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; height: 40px; padding: 0 6px; white-space: nowrap; }
+td.num, th.num { text-align: right; }
+td.num { font-weight: 700; }
+.pill { font-size: .85rem; font-weight: 700; }
+.pill.d { color: #1f3fb8; }
+.pill.c { color: #b52a1e; }
+.page.ledger .page-head { border-bottom: 0; }
+.cols { display: grid; grid-template-columns: 52px 1fr 70px 88px; font-size: .9rem; color: #4d5360; margin-bottom: -2px; }
+.cols span:last-child { text-align: right; }
+#book table { table-layout: fixed; }
+#book col.c1 { width: 52px; } #book col.c3 { width: 70px; } #book col.c4 { width: 88px; }
+td:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.hours { display: grid; grid-template-columns: repeat(15, 1fr); gap: 4px; align-items: end; height: 120px; margin-top: 12px; }
+.hcol { display: flex; flex-direction: column-reverse; height: 100%; background: var(--wall); }
+.hcol span { display: block; }
+.hlabels { display: grid; grid-template-columns: repeat(15, 1fr); gap: 4px; font-size: .75rem; color: var(--soft); text-align: center; margin-top: 4px; }
+.legend { display: flex; gap: 16px; font-size: .9rem; margin-top: 10px; flex-wrap: wrap; }
+.key { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
+
+/* Fees */
+.feeout { display: grid; gap: 10px; margin-top: 16px; }
+.feerow { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 12px 14px; border: 2px solid var(--line); border-radius: 4px; }
+.feerow.lower { border-color: var(--biro); }
+.feerow .v { font-weight: 700; font-size: 1.35rem; text-align: right; }
+.feerow .pct { display: block; font-size: .85rem; font-weight: 400; color: var(--soft); }
+.feetable td, .feetable th { height: 42px; border-bottom: 1px solid var(--line); padding: 0 6px; }
+.feetable th { height: 36px; font-weight: 700; color: var(--soft); }
+.note { border-left: 4px solid var(--sign); padding: 6px 12px; margin-top: 14px; color: var(--soft); }
+
+/* Context */
+.bars { display: grid; gap: 10px; margin-top: 8px; max-width: 460px; }
+.barrow { display: grid; grid-template-columns: 104px 1fr 34px; align-items: center; gap: 10px; }
+.bar { height: 14px; background: var(--paper); border: 1px solid var(--line); }
+.bar > span { display: block; height: 100%; background: var(--biro); }
+.bar > span.sa { background: var(--margin); }
+
+footer { padding: 32px 0 56px; border-top: 2px solid var(--line); color: var(--soft); font-size: .95rem; }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(100px); background: #16181d; color: #fff; border: 2px solid var(--sign); padding: 10px 16px; border-radius: 6px; transition: transform .25s ease; z-index: 10; max-width: calc(100% - 32px); }
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 520px) {
+  body { font-size: 16px; }
+  .page { padding-left: 56px; padding-right: 12px; }
+  .page { background-image: linear-gradient(to right, transparent 40px, #d33a2c 40px, #d33a2c 42px, transparent 42px); }
+  .fig .l { font-size: .95rem; }
+  .fig .v { font-size: 1.3rem; }
+  .cols { grid-template-columns: 46px 1fr 58px 76px; }
+  #book col.c1 { width: 46px; } #book col.c3 { width: 58px; } #book col.c4 { width: 76px; }
+  th, td { padding: 0 3px; font-size: .9rem; }
+}
+
+
+.page.ledger td { border-bottom: 1px solid var(--rule); }
+.cols { height: 34px; align-items: end; border-bottom: 1px solid var(--rule); padding: 0 6px; }
+.sr th { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 520px) {
+  .cols { padding: 0 3px; }
+}
+</style>
+</head>
+<body>
+
+<header class="sign">
+  <div class="wrap">
+    <span class="wordmark">Thengisa</span>
+    <span class="small">A sales book demo for informal traders</span>
+  </div>
+</header>
+
+<div class="wrap hero">
+  <h1>One Sales Book For Cash And Digital</h1>
+  <p class="lead">A customer pays R35 on their phone. The next one pays R20 in cash. At closing time, the trader needs to see both sales and know how much cash to count.</p>
+  <div class="btnrow">
+    <a class="btn" href="#demo">Try The Two-Sale Example</a>
+    <a class="btn ghost" href="#fees">Compare Fees</a>
+  </div>
+</div>
+
+<section id="demo">
+  <div class="wrap">
+    <h2>Try It With Two Sales</h2>
+    <p class="soft">Start with an empty book and watch the totals after each step. A payment request only counts once the customer pays.</p>
+    <ol class="steps" id="steps">
+      <li class="step" data-step="1"><span class="stepnum">1</span><div><b>Send A R35 Request</b><div class="small soft">Leave it waiting. Sales should not change.</div><button class="linkbtn" id="do1">Send R35 request</button></div></li>
+      <li class="step" data-step="2"><span class="stepnum">2</span><div><b>Record R20 In Cash</b><div class="small soft">Sales go to R20. Cash to count is R20.</div><button class="linkbtn" id="do2">Record R20 cash</button></div></li>
+      <li class="step" data-step="3"><span class="stepnum">3</span><div><b>Tap Pay On The Phone</b><div class="small soft">Sales go to R55: R20 cash, R35 digital.</div><span class="small soft">Use the customer's phone below</span></div></li>
+    </ol>
+    <div class="btnrow"><button class="btn ghost" id="freshBtn">Start With An Empty Book</button></div>
+
+    <div class="page" aria-live="polite">
+      <div class="page-head"><h3>Today So Far</h3><span class="small" id="closeNote">No sales yet</span></div>
+      <div class="figs">
+        <div class="fig total"><span class="l">Sales Today</span><span class="v" id="fTotal">R0,00</span></div>
+        <div class="fig cashfig"><span class="l">Cash To Count</span><span class="v" id="fCash">R0,00</span></div>
+        <div class="fig digfig"><span class="l">Received Digitally</span><span class="v" id="fDig">R0,00</span></div>
+        <div class="fig pend"><span class="l">Waiting For Payment</span><span class="v" id="fPend">R0,00</span></div>
+      </div>
+    </div>
+
+    <div class="grid g2" style="margin-top:24px">
+      <div class="panel">
+        <h3>Trader</h3>
+        <label for="trader">Stall Name</label>
+        <input type="text" id="trader" value="Mama Nosipho's Fruit Stall" maxlength="40">
+        <label for="item">Item</label>
+        <input type="text" id="item" placeholder="Bag of oranges" maxlength="40">
+        <label for="amt">Amount (R)</label>
+        <input type="number" id="amt" min="1" max="5000" step="0.5" inputmode="decimal" placeholder="35">
+        <div class="btnrow">
+          <button class="btn" id="reqBtn">Request Payment</button>
+          <button class="btn cash" id="cashBtn">Record Cash Sale</button>
+        </div>
+        <p class="small soft" style="margin-top:12px">Pay tag: <span class="paytag" id="tagOut"></span></p>
+      </div>
+      <div>
+        <p class="small soft phone-label">Customer's Phone</p>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="screen" id="screen"><p class="empty">No payment request yet.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="book">
+  <div class="wrap">
+    <h2>The Day's Book</h2>
+    <p class="soft">Today's paid sales, cash or digital, in the order they happened. Earlier days are kept but not counted. Export today as a CSV to keep a record.</p>
+    <div class="grid g2">
+      <div>
+        <div class="page ledger">
+          <div class="page-head"><h3>Ledger</h3></div>
+          <div class="cols" aria-hidden="true"><span>Time</span><span>Item</span><span>Method</span><span>Amount</span></div>
+          <div class="tablewrap">
+            <table>
+              <colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup>
+              <thead class="sr"><tr><th>Time</th><th>Item</th><th>Method</th><th class="num">Amount</th></tr></thead>
+              <tbody id="ledger"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="btnrow">
+          <button class="btn ghost" id="csvBtn">Export CSV</button>
+          <button class="btn ghost" id="sampleBtn">Load A Busy Day</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Sales By Hour</h3>
+        <div class="hours" id="hours"></div>
+        <div class="hlabels" id="hlabels"></div>
+        <div class="legend"><span><i class="key" style="background:var(--biro)"></i>Digital</span><span><i class="key" style="background:var(--margin)"></i>Cash</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="fees">
+  <div class="wrap">
+    <h2>What Does It Cost To Accept One Sale?</h2>
+    <p class="soft">A R1 fee looks very different on a R35 sale and a R350 sale. Change the numbers to compare a flat fee with a percentage fee. The fees are examples, not prices from any provider.</p>
+    <div class="grid g2">
+      <div class="panel">
+        <label for="fSale" style="margin-top:0">Sale Amount (R)</label>
+        <input type="number" id="fSale" min="1" max="10000" step="1" value="35" inputmode="decimal">
+        <label for="fFlat">Flat Fee Per Sale (R)</label>
+        <input type="number" id="fFlat" min="0" max="50" step="0.1" value="1" inputmode="decimal">
+        <label for="fPct">Percentage Fee (%)</label>
+        <input type="number" id="fPct" min="0" max="10" step="0.05" value="2.75" inputmode="decimal">
+        <div class="feeout" id="feeOut"></div>
+      </div>
+      <div class="panel">
+        <h3>Same Fees, Different Sale Sizes</h3>
+        <table class="feetable">
+          <thead><tr><th>Sale</th><th class="num">Flat Fee</th><th class="num">Percentage Fee</th></tr></thead>
+          <tbody id="feeTable"></tbody>
+        </table>
+        <p class="note" id="feeNote"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="context">
+  <div class="wrap">
+    <h2>Why Build This Now</h2>
+    <div class="grid g2">
+      <div>
+        <p>In its November 2026 strategy update, the South African Reserve Bank identified wider participation by banks and non-banks, and more affordable digital payments, as priorities.</p>
+        <p class="soft">More players on the payment rails means more room for tools that fit how small traders actually sell.</p>
+      </div>
+      <div>
+        <p style="margin-bottom:6px">Fast payments per person per month, as cited by the Reserve Bank:</p>
+        <div class="bars">
+          <div class="barrow"><span>South Africa</span><div class="bar"><span class="sa" style="width:6.6%"></span></div><b>~1</b></div>
+          <div class="barrow"><span>Brazil</span><div class="bar"><span style="width:100%"></span></div><b>~15</b></div>
+          <div class="barrow"><span>India</span><div class="bar"><span style="width:100%"></span></div><b>~15</b></div>
+        </div>
+        <p class="small soft" style="margin-top:10px">Reported by EWN, 16 Oct 2026.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p><b>About This Demo.</b> All payments are simulated. No real money moves, no accounts are created, and the payment code is decorative. Thengisa is not affiliated with the South African Reserve Bank or any bank. Sales you enter stay in your own browser.</p>
+    <p>Sources: <a href="https://www.resbank.co.za/en/home/publications/publication-detail-pages/other-publications/2026/nps-vision-update" target="_blank" rel="noopener">SARB, NPS Framework and Strategy Vision Update, 26 Nov 2026</a>; <a href="https://www.ewn.co.za/2026/10/16/sarb-seeks-to-expand-digital-payments-access-and-reduce-transaction-costs" target="_blank" rel="noopener">EWN, 16 Oct 2026</a>.</p>
+    <p>Built by <a href="https://github.com/LusandaNongogo" target="_blank" rel="noopener">Lusanda Nongogo</a>.</p>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STORE_KEY = "thengisa-book-v2";
+  var HOURS = [];
+  for (var h = 6; h <= 20; h++) HOURS.push(h);
+
+  var fmt = new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
+  // Work in cents so R35 + R20 is exactly R55
+  function cents(r) { return Math.round(r * 100); }
+
+  // Trading day is the calendar date in South Africa, whatever the viewer's own time zone
+  var TZ = "Africa/Johannesburg";
+  var dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
+  var hmFmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
+  function dayKey(d) { return dayFmt.format(d); }
+  function today() { return dayKey(new Date()); }
+  function hourOf(d) { return parseInt(hmFmt.format(d).slice(0, 2), 10) % 24; }
+  function isToday(s) { return dayKey(new Date(s.t)) === today(); }
+  function todaySales() { return state.sales.filter(isToday); }
+  function rands(c) { return fmt.format(c / 100); }
+
+  // State: paid sales in the book, plus at most one open request
+  var state = load();
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (raw) { var s = JSON.parse(raw); if (s && Array.isArray(s.sales)) return { sales: s.sales, pending: null, steps: {}, confirm: null }; }
+    } catch (e) { /* storage blocked */ }
+    return { sales: [], pending: null, steps: {}, confirm: null };
+  }
+
+  // Stop any payment that is still confirming, so a reset cannot be undone by a late timer
+  function cancelConfirm() {
+    if (state.confirm) { clearTimeout(state.confirm.timer); state.confirm = null; }
+    state.pending = null;
+  }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ sales: state.sales })); } catch (e) { /* ignore */ }
+  }
+
+  function toast(msg) {
+    var t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { t.classList.remove("show"); }, 2400);
+  }
+
+  function payTag() {
+    var w = $("trader").value.trim().toLowerCase().replace(/[^a-z0-9 ]/g, "").split(/\s+/).filter(Boolean);
+    return "@" + (w.slice(0, 2).join(".") || "trader") + ".pay";
+  }
+
+  // Totals
+  function totals() {
+    var t = { cash: 0, dig: 0 };
+    todaySales().forEach(function (s) { if (s.method === "Cash") t.cash += s.c; else t.dig += s.c; });
+    t.all = t.cash + t.dig;
+    t.pend = state.pending ? state.pending.c : 0;
+    return t;
+  }
+
+  var last = null;
+  function renderClose() {
+    var t = totals();
+    var vals = { fTotal: t.all, fCash: t.cash, fDig: t.dig, fPend: t.pend };
+    Object.keys(vals).forEach(function (id) {
+      var el = $(id), txt = rands(vals[id]);
+      if (el.textContent !== txt) {
+        el.textContent = txt;
+        if (last) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
+      }
+    });
+    last = vals;
+    var n = todaySales().length;
+    $("closeNote").textContent = n ? n + (n === 1 ? " sale recorded" : " sales recorded") + (t.pend ? ", 1 request open" : "") : (t.pend ? "1 request open, nothing paid yet" : "No sales yet");
+  }
+
+  function renderBook() {
+    var byHour = {};
+    HOURS.forEach(function (h) { byHour[h] = { d: 0, c: 0 }; });
+    var day = todaySales();
+    day.forEach(function (s) {
+      var hr = Math.min(20, Math.max(6, hourOf(new Date(s.t))));
+      byHour[hr][s.method === "Cash" ? "c" : "d"] += s.c;
+    });
+    var max = 0;
+    HOURS.forEach(function (h) { max = Math.max(max, byHour[h].d + byHour[h].c); });
+    $("hours").innerHTML = HOURS.map(function (h) {
+      var d = max ? byHour[h].d / max * 100 : 0, c = max ? byHour[h].c / max * 100 : 0;
+      return '<div class="hcol" title="' + h + ':00, ' + rands(byHour[h].d + byHour[h].c) + '"><span style="height:' + d + '%;background:var(--biro)"></span><span style="height:' + c + '%;background:var(--margin)"></span></div>';
+    }).join("");
+    var rows = day.slice().reverse();
+    $("ledger").innerHTML = rows.length ? rows.map(function (s) {
+      return "<tr><td>" + hmFmt.format(new Date(s.t)) + "</td><td>" + esc(s.item) + '</td><td><span class="pill ' + (s.method === "Cash" ? "c" : "d") + '">' + s.method + '</span></td><td class="num">' + rands(s.c) + "</td></tr>";
+    }).join("") : '<tr><td colspan="4" class="soft">No sales yet today.</td></tr>';
+  }
+
+  function renderSteps() {
+    document.querySelectorAll("#steps .step").forEach(function (li) {
+      li.classList.toggle("done", !!state.steps[li.getAttribute("data-step")]);
+    });
+  }
+
+  function render() { renderClose(); renderBook(); renderSteps(); }
+
+  // Sales
+  function readSale() {
+    var item = $("item").value.trim() || "Sale";
+    var amt = parseFloat($("amt").value);
+    if (!isFinite(amt) || amt <= 0) { toast("Enter an amount first"); $("amt").focus(); return null; }
+    if (amt > 5000) { toast("Keep it under R5 000 for this demo"); return null; }
+    return { item: item, c: cents(amt) };
+  }
+
+  function record(item, c, method, ref) {
+    state.sales.push({ id: ref, t: new Date().toISOString(), item: item, c: c, method: method });
+    save();
+  }
+
+  function requestPayment(sale) {
+    if (state.pending) { cancelConfirm(); toast("The earlier request was cancelled"); }
+    var ref = "TH" + Date.now().toString(36).toUpperCase().slice(-6);
+    state.pending = { item: sale.item, c: sale.c, ref: ref, paid: false };
+    if (sale.c === 3500) state.steps[1] = true;
+    showRequest(state.pending);
+    render();
+  }
+
+  function cashSale(sale) {
+    record(sale.item, sale.c, "Cash", "C" + Date.now().toString(36).toUpperCase());
+    if (sale.c === 2000) state.steps[2] = true;
+    render();
+    toast("Cash sale recorded: " + rands(sale.c));
+  }
+
+  // Phone screen
+  function hash(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function drawCode(canvas, seed) {
+    var n = 25, ctx = canvas.getContext("2d");
+    canvas.width = n; canvas.height = n;
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, n, n);
+    var s = hash(seed) || 1;
+    function rnd() { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }
+    ctx.fillStyle = "#111";
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
+      var finder = (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
+      if (!finder && rnd() > 0.52) ctx.fillRect(x, y, 1, 1);
+    }
+    [[0, 0], [n - 7, 0], [0, n - 7]].forEach(function (p) {
+      ctx.fillStyle = "#111"; ctx.fillRect(p[0], p[1], 7, 7);
+      ctx.fillStyle = "#fff"; ctx.fillRect(p[0] + 1, p[1] + 1, 5, 5);
+      ctx.fillStyle = "#111"; ctx.fillRect(p[0] + 2, p[1] + 2, 3, 3);
+    });
+  }
+
+  function showRequest(p) {
+    $("screen").innerHTML =
+      '<div class="reqbox">' +
+        '<p class="small muted" style="margin:0">Payment request from</p>' +
+        '<h3 style="margin:2px 0 6px">' + esc($("trader").value.trim() || "Trader") + '</h3>' +
+        '<div class="amount">' + rands(p.c) + '</div>' +
+        '<p class="small muted" style="margin:0">' + esc(p.item) + '</p>' +
+        '<canvas class="qr" id="qr" aria-label="Decorative payment code"></canvas>' +
+        '<span class="paytag">' + esc(payTag()) + '</span>' +
+        '<p class="small muted" style="margin:6px 0 0">Ref ' + p.ref + '</p>' +
+      '</div>' +
+      '<div class="btnrow" style="margin-top:auto">' +
+        '<button class="btn" id="payBtn" style="flex:1">Pay ' + rands(p.c) + '</button>' +
+        '<button class="btn ghost" id="cancelBtn">Decline</button>' +
+      '</div>';
+    drawCode($("qr"), p.ref);
+    $("payBtn").addEventListener("click", function () { pay(p.ref); });
+    $("cancelBtn").addEventListener("click", function () {
+      if (state.pending && state.pending.ref === p.ref) cancelConfirm();
+      idle("Request declined. Nothing was recorded.");
+      render();
+    });
+  }
+
+  function idle(msg) { $("screen").innerHTML = '<p class="empty">' + esc(msg || "No payment request yet.") + '</p>'; }
+
+  // Paying is idempotent: a request can only be recorded once, however many times Pay is tapped
+  function pay(ref) {
+    var p = state.pending;
+    if (!p || p.ref !== ref || p.paid) return;
+    p.paid = true;
+    var btn = $("payBtn"); if (btn) btn.disabled = true;
+    var start = performance.now();
+    $("screen").innerHTML = '<div class="settled"><div class="spinner"></div><p>Confirming payment...</p></div>';
+    var timer = setTimeout(function () {
+      var secs = ((performance.now() - start) / 1000).toFixed(1);
+      if (!state.confirm || state.confirm.ref !== p.ref) return;
+      state.confirm = null;
+      if (!state.pending || state.pending.ref !== p.ref) return;
+      if (state.sales.some(function (s) { return s.id === p.ref; })) return;
+      record(p.item, p.c, "Digital", p.ref);
+      if (state.pending && state.pending.ref === p.ref) state.pending = null;
+      if (p.c === 3500 && state.steps[1]) state.steps[3] = true;
+      $("screen").innerHTML =
+        '<div class="settled"><div class="tick">✓</div><h3>Paid ' + rands(p.c) + '</h3>' +
+        '<p class="muted small">Confirmed in ' + secs + ' seconds.<br>Ref ' + p.ref + '</p>' +
+        '<button class="btn ghost" id="doneBtn">Done</button></div>';
+      $("doneBtn").addEventListener("click", function () { idle(); });
+      render();
+      toast("Payment received: " + rands(p.c));
+    }, 900 + Math.random() * 900);
+    state.confirm = { ref: p.ref, timer: timer };
+  }
+
+  // Busy day sample
+  function sampleDay() {
+    var items = [["Bag of oranges", 25], ["Bananas x6", 15], ["Airtime", 30], ["Vetkoek", 8], ["Apples x4", 20], ["Avocados x3", 30], ["Cold drink", 18], ["Sweets", 5]];
+    var seed = 7;
+    function r() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+    var d = today();
+    cancelConfirm();
+    state.sales = state.sales.filter(function (s) { return !isToday(s); });
+    state.steps = {};
+    for (var i = 0; i < 46; i++) {
+      var it = items[Math.floor(r() * items.length)];
+      var hr = r() < 0.45 ? 7 + r() * 2 : (r() < 0.55 ? 12 + r() * 2 : 16 + r() * 3);
+      var hh = String(Math.floor(hr)).padStart(2, "0"), mm = String(Math.floor(r() * 60)).padStart(2, "0");
+      var t = new Date(d + "T" + hh + ":" + mm + ":00+02:00");
+      state.sales.push({ id: "S" + d + i, t: t.toISOString(), item: it[0], c: it[1] * 100 * (r() < 0.2 ? 2 : 1), method: r() < 0.32 ? "Digital" : "Cash" });
+    }
+    state.sales.sort(function (a, b) { return a.t < b.t ? -1 : 1; });
+    save(); idle(); render();
+    toast("Busy day loaded");
+  }
+
+  function fresh() {
+    cancelConfirm();
+    state.sales = state.sales.filter(function (s) { return !isToday(s); });
+    state.steps = {};
+    save(); idle(); render();
+    $("item").value = ""; $("amt").value = "";
+    toast("Empty book. Start with step 1.");
+  }
+
+  function exportCsv() {
+    var day = todaySales();
+    if (!day.length) { toast("Nothing to export yet"); return; }
+    var lines = ["time,item,method,amount_zar,reference"];
+    day.forEach(function (s) { lines.push([s.t, '"' + s.item.replace(/"/g, '""') + '"', s.method, (s.c / 100).toFixed(2), s.id].join(",")); });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+    a.download = "thengisa-sales-" + today() + ".csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  // Fees
+  function pctOf(fee, sale) { return sale > 0 ? (fee / sale * 100) : 0; }
+  function fees() {
+    var sale = Math.max(0, parseFloat($("fSale").value) || 0);
+    var flat = Math.max(0, parseFloat($("fFlat").value) || 0);
+    var pct = Math.max(0, parseFloat($("fPct").value) || 0);
+    var a = flat, b = sale * pct / 100;
+    $("feeOut").innerHTML =
+      '<div class="feerow' + (a < b ? " lower" : "") + '"><div><b>Flat fee</b><div class="small muted">' + fmt.format(flat) + ' per sale</div></div><div class="v">' + fmt.format(a) + '<span class="pct">' + pctOf(a, sale).toFixed(2) + '% of the sale</span></div></div>' +
+      '<div class="feerow' + (b < a ? " lower" : "") + '"><div><b>Percentage fee</b><div class="small muted">' + pct.toFixed(2) + '% of each sale</div></div><div class="v">' + fmt.format(b) + '<span class="pct">' + pct.toFixed(2) + '% of the sale</span></div></div>';
+    $("feeTable").innerHTML = [10, 20, 35, 100, 350].map(function (s) {
+      var fa = flat, fb = s * pct / 100;
+      return "<tr><td>" + fmt.format(s) + '</td><td class="num">' + fmt.format(fa) + " (" + pctOf(fa, s).toFixed(1) + '%)</td><td class="num">' + fmt.format(fb) + " (" + pct.toFixed(1) + "%)</td></tr>";
+    }).join("");
+    var note;
+    if (flat > 0 && pct > 0) {
+      var even = flat / (pct / 100);
+      note = "With these fees, the flat fee is cheaper on sales above " + fmt.format(even) + " and the percentage fee is cheaper below it.";
+    } else {
+      note = "Set both fees above zero to see where they cross.";
+    }
+    $("feeNote").textContent = note;
+  }
+
+  // Wiring
+  $("tagOut").textContent = payTag();
+  $("trader").addEventListener("input", function () { $("tagOut").textContent = payTag(); });
+  $("reqBtn").addEventListener("click", function () { var s = readSale(); if (s) requestPayment(s); });
+  $("cashBtn").addEventListener("click", function () { var s = readSale(); if (s) cashSale(s); });
+  $("do1").addEventListener("click", function () { $("item").value = "Bag of oranges"; $("amt").value = 35; requestPayment({ item: "Bag of oranges", c: 3500 }); });
+  $("do2").addEventListener("click", function () { $("item").value = "Bananas"; $("amt").value = 20; cashSale({ item: "Bananas", c: 2000 }); });
+  $("freshBtn").addEventListener("click", fresh);
+  $("sampleBtn").addEventListener("click", sampleDay);
+  $("csvBtn").addEventListener("click", exportCsv);
+  ["fSale", "fFlat", "fPct"].forEach(function (id) { $(id).addEventListener("input", fees); });
+  $("hlabels").innerHTML = HOURS.map(function (h) { return "<span>" + (h % 2 === 0 ? h : "") + "</span>"; }).join("");
+
+  render();
+  fees();
+  // Roll the panel over at midnight if the page is left open
+  var shownDay = today();
+  setInterval(function () { if (today() !== shownDay) { shownDay = today(); render(); } }, 60000);
+})();
+</script>
+</body>
+</html>
